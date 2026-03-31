@@ -1,0 +1,50 @@
+services:
+  # ── Main CLI for interactive UAT ──
+  cli:
+    platform: linux/amd64
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    container_name: 0xrev-cli
+    volumes:
+      # Mount a local samples folder for easy file access
+      - ../samples:/app/samples
+      # Mount custom rules only (community rules live in /opt/yara-community
+      # and are merged at runtime by the entrypoint script)
+      - ../rules/yara/custom:/app/rules/yara/custom
+    entrypoint: ["/entrypoint.sh", "bash"]
+    stdin_open: true
+    tty: true
+
+  # ── Run triage on a specific file ──
+  triage:
+    platform: linux/amd64
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    volumes:
+      - ../samples:/app/samples
+      - ../rules/yara/custom:/app/rules/yara/custom
+    entrypoint: ["/entrypoint.sh", "uv", "run", "0xrev", "triage"]
+    # Usage: docker compose run triage /app/samples/malware.exe
+
+  # ── Run full test suite ──
+  test:
+    platform: linux/amd64
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    entrypoint: ["/entrypoint.sh", "uv", "run", "pytest"]
+    command: ["tests/", "-v", "--tb=short"]
+
+  # ── Run UAT suite ──
+  uat:
+    platform: linux/amd64
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    volumes:
+      - ../samples:/app/samples
+      - ../rules/yara/custom:/app/rules/yara/custom
+    entrypoint: ["/entrypoint.sh", "bash"]
+    command: ["/app/docker/uat.sh"]
